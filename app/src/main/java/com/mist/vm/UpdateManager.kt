@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -25,41 +24,53 @@ sealed class UpdateResult {
 
 object UpdateManager {
     private const val REPO = "gamer6788/mist-vm"
+    private const val APK_NAME = "MistVM-release.apk"
 
+    // Update check: follow github.com/<repo>/releases/latest WITHOUT following the
+    // 302 redirect. The Location header contains "/releases/tag/vX.Y.Z".
+    // This is NOT the REST API — no 60/hour rate limit.
     suspend fun check(): UpdateResult = withContext(Dispatchers.IO) {
         try {
-            val url = URL("https://api.github.com/repos/$REPO/releases/latest")
+            val url = URL("https://github.com/$REPO/releases/latest")
             val conn = (url.openConnection() as HttpURLConnection).apply {
-                setRequestProperty("Accept", "application/vnd.github+json")
+                instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "MistVM/${BuildConfig.VERSION_NAME}")
                 connectTimeout = 10_000
                 readTimeout = 10_000
             }
-            val code = conn.responseCode
-            if (code == 404) return@withContext UpdateResult.Failed("No releases published yet")
-            if (code != 200) return@withContext UpdateResult.Failed("GitHub returned HTTP $code")
-            val json = conn.inputStream.bufferedReader().readText()
-            val o = JSONObject(json)
-            val tag = o.optString("tag_name").removePrefix("v")
-            if (tag.isEmpty()) return@withContext UpdateResult.Failed("Release has no version tag")
-            if (!isNewer(tag, BuildConfig.VERSION_NAME)) return@withContext UpdateResult.UpToDate
 
-            val assets = o.optJSONArray("assets") ?: return@withContext UpdateResult.Failed("Release has no assets")
-            var apkUrl: String? = null
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk")) {
-                    apkUrl = a.optString("browser_download_url")
-                    break
-                }
+            val code = conn.responseCode
+
+            // GitHub returns 302 with Location: https://github.com/.../releases/tag/v1.0.5
+            if (code !in 300..399) {
+                return@withContext UpdateResult.Failed(
+                    if (code == 404) "No releases published yet"
+                    else "GitHub returned HTTP $code"
+                )
             }
-            if (apkUrl.isNullOrEmpty()) return@withContext UpdateResult.Failed("No APK in latest release")
+
+            val location = conn.getHeaderField("Location")
+                ?: return@withContext UpdateResult.Failed("GitHub did not redirect to a tag")
+            conn.disconnect()
+
+            val tag = location.substringAfterLast("/releases/tag/", "")
+            if (tag.isEmpty()) {
+                return@withContext UpdateResult.Failed("Could not read version from redirect")
+            }
+            val version = tag.removePrefix("v")
+
+            if (!isNewer(version, BuildConfig.VERSION_NAME)) {
+                return@withContext UpdateResult.UpToDate
+            }
+
+            // Direct download permalink — always resolves to the latest release's asset.
+            val apkUrl = "https://github.com/$REPO/releases/latest/download/$APK_NAME"
 
             UpdateResult.Available(
                 UpdateInfo(
-                    version = tag,
+                    version = version,
                     apkUrl = apkUrl,
-                    changelog = o.optString("body", "Bug fixes and improvements.")
+                    changelog = "Bug fixes and improvements."
                 )
             )
         } catch (e: Exception) {
@@ -88,8 +99,10 @@ object UpdateManager {
                 val dir = File(context.cacheDir, "updates").apply { mkdirs() }
                 val apk = File(dir, "mist-vm-${info.version}.apk")
                 val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15_000; readTimeout = 60_000
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
                     instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "MistVM/${BuildConfig.VERSION_NAME}")
                 }
                 conn.inputStream.use { input ->
                     apk.outputStream().use { output -> input.copyTo(output) }

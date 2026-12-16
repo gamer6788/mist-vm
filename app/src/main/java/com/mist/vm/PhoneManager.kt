@@ -1,7 +1,6 @@
 package com.mist.vm
 
 import android.content.Context
-import com.lody.virtual.client.core.VirtualCore
 import java.util.UUID
 
 class PhoneManager(context: Context) {
@@ -14,7 +13,7 @@ class PhoneManager(context: Context) {
         identity.validate()
         val nextUserId = (phones.maxOfOrNull { it.userId } ?: 0) + 1
         val phone = Phone(UUID.randomUUID().toString(), name, identity, nextUserId)
-        try { VirtualCore.get().createNewUser(nextUserId) } catch (_: Throwable) {}
+        try { ContainerEngine.createUser(nextUserId) } catch (_: Throwable) {}
         phones.add(phone)
         store.save(phones)
         return phone
@@ -28,7 +27,7 @@ class PhoneManager(context: Context) {
 
     fun delete(phone: Phone) {
         phones.removeAll { it.id == phone.id }
-        try { VirtualCore.get().deleteUser(phone.userId) } catch (_: Throwable) {}
+        try { ContainerEngine.deleteUser(phone.userId) } catch (_: Throwable) {}
         store.save(phones)
     }
 

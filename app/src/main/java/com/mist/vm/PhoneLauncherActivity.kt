@@ -9,7 +9,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.lody.virtual.client.core.VirtualCore
 
 class PhoneLauncherActivity : AppCompatActivity() {
     private lateinit var phone: Phone
@@ -49,14 +48,16 @@ class PhoneLauncherActivity : AppCompatActivity() {
 
     private fun refreshApps() {
         grid.removeAllViews()
-        val apps = try { VirtualCore.get().getInstalledApps(phone.userId) } catch (_: Throwable) { emptyList() }
-        apps.forEach { app ->
+        val apps: List<String> = try { ContainerEngine.getInstalledApps(phone.userId) }
+        catch (_: Throwable) { emptyList() }
+        apps.forEach { pkg ->
             grid.addView(Button(this).apply {
-                text = app.packageName
+                text = pkg
                 setOnClickListener {
                     try {
-                        Spoof.applyIdentity(phone.identity, phone.userId)
-                        VirtualCore.get().launchApp(app.packageName, phone.userId)
+                        ContainerEngine.applyIdentity(phone.identity, phone.userId)
+                        val ok = ContainerEngine.launchApp(pkg, phone.userId)
+                        if (!ok) Toast.makeText(this@PhoneLauncherActivity, "Container not wired yet", Toast.LENGTH_LONG).show()
                     } catch (e: Throwable) {
                         Toast.makeText(this@PhoneLauncherActivity, "Launch failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }

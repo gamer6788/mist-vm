@@ -4,19 +4,22 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 
-// Reflection-based wrapper around VirtualApp so we don't hard-depend on exact
-// API shapes of any given fork. Missing fields/methods are silently skipped.
+// Reflection-based wrapper around VirtualApp so we don't hard-depend on
+// any specific fork's API surface. Missing classes/fields/methods are
+// silently skipped — the app keeps running with a no-op backend.
 object ContainerEngine {
     private const val TAG = "ContainerEngine"
     private const val VC_CLASS = "com.lody.virtual.client.core.VirtualCore"
     private const val DEVICE_INFO_CLASS = "com.lody.virtual.remote.DeviceInfo"
 
-    private fun vc(): Any? = try {
-        val cls = Class.forName(VC_CLASS)
-        cls.getMethod("get").invoke(null)
-    } catch (e: Throwable) {
-        Log.e(TAG, "VirtualCore not found: ${e.message}")
-        null
+    private fun vc(): Any? {
+        return try {
+            val cls = Class.forName(VC_CLASS)
+            cls.getMethod("get").invoke(null)
+        } catch (e: Throwable) {
+            Log.w(TAG, "VirtualCore not found: ${e.message}")
+            null
+        }
     }
 
     fun startup(app: Application) {
@@ -39,65 +42,80 @@ object ContainerEngine {
         }
     }
 
-    fun createUser(userId: Int): Boolean = try {
-        val vc = vc() ?: return false
-        val m = vc.javaClass.getMethod("createNewUser", Int::class.javaPrimitiveType)
-        (m.invoke(vc, userId) as? Boolean) ?: true
-    } catch (e: Throwable) {
-        Log.e(TAG, "createUser failed: ${e.message}"); false
-    }
-
-    fun deleteUser(userId: Int): Boolean = try {
-        val vc = vc() ?: return false
-        val m = vc.javaClass.getMethod("deleteUser", Int::class.javaPrimitiveType)
-        (m.invoke(vc, userId) as? Boolean) ?: true
-    } catch (e: Throwable) {
-        Log.e(TAG, "deleteUser failed: ${e.message}"); false
-    }
-
-    fun installApk(apkPath: String, userId: Int): Boolean = try {
-        val vc = vc() ?: return false
-        val m = vc.javaClass.getMethod(
-            "installPackageAsUser",
-            String::class.java,
-            Int::class.javaPrimitiveType
-        )
-        m.invoke(vc, apkPath, userId)
-        Log.i(TAG, "installApk OK: $apkPath -> user $userId")
-        true
-    } catch (e: Throwable) {
-        Log.e(TAG, "installApk failed: ${e.message}", e); false
-    }
-
-    fun getInstalledApps(userId: Int): List<String> = try {
-        val vc = vc() ?: return emptyList()
-        val m = vc.javaClass.getMethod("getInstalledApps", Int::class.javaPrimitiveType)
-        val list = m.invoke(vc, userId) as? List<*> ?: return emptyList()
-        list.mapNotNull { item ->
-            try {
-                item?.javaClass?.getField("packageName")?.get(item) as? String
-            } catch (_: Throwable) {
-                try { item?.javaClass?.getMethod("getPackageName")?.invoke(item) as? String }
-                catch (_: Throwable) { null }
-            }
+    fun createUser(userId: Int): Boolean {
+        return try {
+            val vc = vc() ?: return false
+            val m = vc.javaClass.getMethod("createNewUser", Int::class.javaPrimitiveType)
+            (m.invoke(vc, userId) as? Boolean) ?: true
+        } catch (e: Throwable) {
+            Log.e(TAG, "createUser failed: ${e.message}")
+            false
         }
-    } catch (e: Throwable) {
-        Log.e(TAG, "getInstalledApps failed: ${e.message}"); emptyList()
     }
 
-    fun launchApp(packageName: String, userId: Int): Boolean = try {
-        val vc = vc() ?: return false
-        val m = vc.javaClass.getMethod(
-            "launchApp",
-            String::class.java,
-            Int::class.javaPrimitiveType
-        )
-        val r = m.invoke(vc, packageName, userId)
-        val ok = (r as? Boolean) ?: true
-        Log.i(TAG, "launchApp $packageName -> user $userId = $ok")
-        ok
-    } catch (e: Throwable) {
-        Log.e(TAG, "launchApp failed: ${e.message}", e); false
+    fun deleteUser(userId: Int): Boolean {
+        return try {
+            val vc = vc() ?: return false
+            val m = vc.javaClass.getMethod("deleteUser", Int::class.javaPrimitiveType)
+            (m.invoke(vc, userId) as? Boolean) ?: true
+        } catch (e: Throwable) {
+            Log.e(TAG, "deleteUser failed: ${e.message}")
+            false
+        }
+    }
+
+    fun installApk(apkPath: String, userId: Int): Boolean {
+        return try {
+            val vc = vc() ?: return false
+            val m = vc.javaClass.getMethod(
+                "installPackageAsUser",
+                String::class.java,
+                Int::class.javaPrimitiveType
+            )
+            m.invoke(vc, apkPath, userId)
+            Log.i(TAG, "installApk OK: $apkPath -> user $userId")
+            true
+        } catch (e: Throwable) {
+            Log.e(TAG, "installApk failed: ${e.message}", e)
+            false
+        }
+    }
+
+    fun getInstalledApps(userId: Int): List<String> {
+        return try {
+            val vc = vc() ?: return emptyList()
+            val m = vc.javaClass.getMethod("getInstalledApps", Int::class.javaPrimitiveType)
+            val list = m.invoke(vc, userId) as? List<*> ?: return emptyList()
+            list.mapNotNull { item ->
+                try {
+                    item?.javaClass?.getField("packageName")?.get(item) as? String
+                } catch (_: Throwable) {
+                    try { item?.javaClass?.getMethod("getPackageName")?.invoke(item) as? String }
+                    catch (_: Throwable) { null }
+                }
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "getInstalledApps failed: ${e.message}")
+            emptyList()
+        }
+    }
+
+    fun launchApp(packageName: String, userId: Int): Boolean {
+        return try {
+            val vc = vc() ?: return false
+            val m = vc.javaClass.getMethod(
+                "launchApp",
+                String::class.java,
+                Int::class.javaPrimitiveType
+            )
+            val r = m.invoke(vc, packageName, userId)
+            val ok = (r as? Boolean) ?: true
+            Log.i(TAG, "launchApp $packageName -> user $userId = $ok")
+            ok
+        } catch (e: Throwable) {
+            Log.e(TAG, "launchApp failed: ${e.message}", e)
+            false
+        }
     }
 
     fun applyIdentity(identity: DeviceIdentity, userId: Int) {

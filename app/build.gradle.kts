@@ -11,8 +11,8 @@ android {
         applicationId = "com.mist.vm"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     buildFeatures { buildConfig = true }
@@ -20,7 +20,6 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Use the auto-generated debug keystore so release APKs are installable
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -47,4 +46,9 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
+
+    val vapp = file("libs/virtualapp.aar")
+    if (vapp.exists()) {
+        implementation(files(vapp))
+    }
 }

@@ -1,3 +1,11 @@
 <resources>
-    <style name="Theme.MistVM" parent="Theme.AppCompat.Light.NoActionBar" />
+    <style name="Theme.MistVM" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">#0B1220</item>
+        <item name="colorSurface">@color/card_bg</item>
+        <item name="android:windowBackground">@color/bg_top</item>
+        <item name="android:statusBarColor">@color/bg_top</item>
+        <item name="android:navigationBarColor">@color/bg_mid</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

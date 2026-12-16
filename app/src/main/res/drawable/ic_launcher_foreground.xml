@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Top wisp (fading) -->
+    <path
+        android:pathData="M22,40 Q40,32 58,40 T86,40"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeAlpha="0.55"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- Upper main wisp -->
+    <path
+        android:pathData="M20,50 Q38,42 56,50 T88,50"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeAlpha="0.95"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- Center main wisp -->
+    <path
+        android:pathData="M24,60 Q42,52 58,60 T86,60"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeAlpha="1.0"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- Lower main wisp -->
+    <path
+        android:pathData="M20,70 Q40,62 58,70 T88,70"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeAlpha="0.75"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- Bottom fade -->
+    <path
+        android:pathData="M28,80 Q46,74 62,80 T86,80"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeAlpha="0.45"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

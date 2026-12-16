@@ -43,17 +43,28 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showNewPhoneDialog() }
         })
 
+        root.addView(Button(this).apply {
+            text = "Check for updates"
+            setOnClickListener {
+                lifecycleScope.launch { checkForUpdates(silent = false) }
+            }
+        })
+
         setContentView(root)
         adapter = PhoneAdapter(manager) { refresh() }
         recycler.adapter = adapter
         refresh()
 
-        // Self-update check
-        lifecycleScope.launch { checkForUpdates() }
+        // Auto-check on launch
+        lifecycleScope.launch { checkForUpdates(silent = true) }
     }
 
-    private suspend fun checkForUpdates() {
-        val info = UpdateManager.check() ?: return
+    private suspend fun checkForUpdates(silent: Boolean) {
+        val info = UpdateManager.check()
+        if (info == null) {
+            if (!silent) Toast.makeText(this, "You're on the latest version", Toast.LENGTH_SHORT).show()
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("Update available: v${info.version}")
             .setMessage(info.changelog)

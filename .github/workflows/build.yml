@@ -1,0 +1,66 @@
+name: Build Mist VM
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Clone LightVApp
+        run: git clone --depth 1 https://github.com/DDoSolitary/LightVApp.git /tmp/lightvapp
+
+      - name: Build LightVApp AAR
+        run: |
+          cd /tmp/lightvapp
+          chmod +x gradlew
+          ./gradlew :lib:assembleRelease --no-daemon
+
+      - name: Copy AAR into Mist VM
+        run: |
+          mkdir -p app/libs
+          cp /tmp/lightvapp/lib/build/outputs/aar/*.aar app/libs/lightvapp.aar
+          ls -lh app/libs/lightvapp.aar
+
+      - name: Grant execute on gradlew
+        run: chmod +x gradlew || true
+
+      - name: Build Mist VM APK
+        run: |
+          if [ -f gradlew ]; then ./gradlew assembleRelease --no-daemon; else gradle assembleRelease --no-daemon; fi
+
+      - name: Rename APK
+        id: apk
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK" ]; then APK=$(find app/build/outputs/apk -name "*.apk" | head -n 1); fi
+          cp "$APK" MistVM-release.apk
+          ls -lh MistVM-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MistVM-apk
+          path: MistVM-release.apk
+
+      - name: Create GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MistVM-release.apk
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

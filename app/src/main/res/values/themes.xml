@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.MistVM" parent="Theme.AppCompat.Light.NoActionBar" />
+</resources>

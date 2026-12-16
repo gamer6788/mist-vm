@@ -137,22 +137,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun checkForUpdates(silent: Boolean) {
-        val info = UpdateManager.check()
-        if (info == null) {
-            if (!silent) Toast.makeText(this, "You're on the latest version", Toast.LENGTH_SHORT).show()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Update available: v${info.version}")
-            .setMessage(info.changelog)
-            .setPositiveButton("Install") { _, _ ->
-                lifecycleScope.launch {
-                    val ok = UpdateManager.downloadAndInstall(this@MainActivity, info)
-                    if (!ok) Toast.makeText(this@MainActivity, "Download failed", Toast.LENGTH_LONG).show()
-                }
+        when (val result = UpdateManager.check()) {
+            is UpdateResult.UpToDate -> {
+                if (!silent) Toast.makeText(this, "v${BuildConfig.VERSION_NAME} is the latest", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Later", null)
-            .show()
+            is UpdateResult.Failed -> {
+                if (!silent) Toast.makeText(this, "Update check failed: ${result.reason}", Toast.LENGTH_LONG).show()
+            }
+            is UpdateResult.Available -> {
+                val info = result.info
+                AlertDialog.Builder(this)
+                    .setTitle("Update available: v${info.version}")
+                    .setMessage("You have v${BuildConfig.VERSION_NAME}\n\n${info.changelog}")
+                    .setPositiveButton("Install") { _, _ ->
+                        lifecycleScope.launch {
+                            val ok = UpdateManager.downloadAndInstall(this@MainActivity, info)
+                            if (!ok) Toast.makeText(this@MainActivity, "Download failed", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    .setNegativeButton("Later", null)
+                    .show()
+            }
+        }
     }
 
     private fun refresh() {

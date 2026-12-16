@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -16,10 +17,16 @@ data class UpdateInfo(
     val changelog: String
 )
 
+sealed class UpdateResult {
+    data class Available(val info: UpdateInfo) : UpdateResult()
+    object UpToDate : UpdateResult()
+    data class Failed(val reason: String) : UpdateResult()
+}
+
 object UpdateManager {
     private const val REPO = "gamer6788/mist-vm"
 
-    suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun check(): UpdateResult = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://api.github.com/repos/$REPO/releases/latest")
             val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -28,32 +35,36 @@ object UpdateManager {
                 connectTimeout = 10_000
                 readTimeout = 10_000
             }
-            if (conn.responseCode != 200) return@withContext null
+            val code = conn.responseCode
+            if (code == 404) return@withContext UpdateResult.Failed("No releases published yet")
+            if (code != 200) return@withContext UpdateResult.Failed("GitHub returned HTTP $code")
             val json = conn.inputStream.bufferedReader().readText()
             val o = JSONObject(json)
             val tag = o.optString("tag_name").removePrefix("v")
-            if (tag.isEmpty() || !isNewer(tag, BuildConfig.VERSION_NAME)) return@withContext null
+            if (tag.isEmpty()) return@withContext UpdateResult.Failed("Release has no version tag")
+            if (!isNewer(tag, BuildConfig.VERSION_NAME)) return@withContext UpdateResult.UpToDate
 
-            val assets = o.optJSONArray("assets") ?: return@withContext null
+            val assets = o.optJSONArray("assets") ?: return@withContext UpdateResult.Failed("Release has no assets")
             var apkUrl: String? = null
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                val name = a.optString("name")
-                if (name.endsWith(".apk")) {
+                if (a.optString("name").endsWith(".apk")) {
                     apkUrl = a.optString("browser_download_url")
                     break
                 }
             }
-            apkUrl ?: return@withContext null
+            if (apkUrl.isNullOrEmpty()) return@withContext UpdateResult.Failed("No APK in latest release")
 
-            UpdateInfo(
-                version = tag,
-                apkUrl = apkUrl,
-                changelog = o.optString("body", "Bug fixes and improvements.")
+            UpdateResult.Available(
+                UpdateInfo(
+                    version = tag,
+                    apkUrl = apkUrl,
+                    changelog = o.optString("body", "Bug fixes and improvements.")
+                )
             )
         } catch (e: Exception) {
             android.util.Log.e("MistUpdate", "check failed: ${e.message}")
-            null
+            UpdateResult.Failed(e.message ?: "Network error")
         }
     }
 

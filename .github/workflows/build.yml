@@ -12,62 +12,63 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up Android SDK
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-28" \
+            "platforms;android-34" \
+            "build-tools;28.0.3" \
+            "build-tools;34.0.0" 2>&1 | tail -20
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Set up JDK 11 for VirtualApp build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Clone and build VirtualApp AAR
+        run: |
+          git clone --depth 1 https://github.com/asLody/VirtualApp.git /tmp/virtualapp
+          cd /tmp/virtualapp
+          chmod +x gradlew
+          ./gradlew :lib:assembleRelease --no-daemon
+
+      - name: Copy VirtualApp AAR into app/libs
+        run: |
+          mkdir -p app/libs
+          AAR=$(find /tmp/virtualapp/lib/build/outputs/aar -name "*.aar" | head -n 1)
+          if [ -z "$AAR" ]; then
+            echo "AAR not found; trying debug build"
+            cd /tmp/virtualapp && ./gradlew :lib:assembleDebug --no-daemon
+            AAR=$(find /tmp/virtualapp/lib/build/outputs/aar -name "*.aar" | head -n 1)
+          fi
+          echo "AAR path: $AAR"
+          cp "$AAR" app/libs/virtualapp.aar
+          ls -lh app/libs/virtualapp.aar
+
+      - name: Set up JDK 17 for Mist VM build
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK (use preinstalled)
-        run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
-
-          echo "Preinstalled cmdline-tools:"
-          ls "$ANDROID_HOME/cmdline-tools/" || true
-
-          # Accept licenses with preinstalled sdkmanager
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-
-          # Install SDK components we need
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0" 2>&1 | tail -20
-
-          # Export for later steps
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-
-          # Create local.properties
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Clone LightVApp
-        run: git clone --depth 1 https://github.com/DDoSolitary/LightVApp.git /tmp/lightvapp
-
-      - name: Build LightVApp AAR
-        run: |
-          cd /tmp/lightvapp
-          chmod +x gradlew
-          ./gradlew :lib:assembleRelease --no-daemon
-
-      - name: Copy AAR into Mist VM
-        run: |
-          mkdir -p app/libs
-          cp /tmp/lightvapp/lib/build/outputs/aar/*.aar app/libs/lightvapp.aar
-          ls -lh app/libs/lightvapp.aar
 
       - name: Build Mist VM APK
         run: |
           if [ -f gradlew ]; then ./gradlew assembleRelease --no-daemon; else gradle assembleRelease --no-daemon; fi
 
       - name: Rename APK
-        id: apk
         run: |
           APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           if [ -z "$APK" ]; then APK=$(find app/build/outputs/apk -name "*.apk" | head -n 1); fi

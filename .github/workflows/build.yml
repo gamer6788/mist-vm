@@ -18,8 +18,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK (use preinstalled)
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+
+          echo "Preinstalled cmdline-tools:"
+          ls "$ANDROID_HOME/cmdline-tools/" || true
+
+          # Accept licenses with preinstalled sdkmanager
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+          # Install SDK components we need
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" 2>&1 | tail -20
+
+          # Export for later steps
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+
+          # Create local.properties
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Clone LightVApp
         run: git clone --depth 1 https://github.com/DDoSolitary/LightVApp.git /tmp/lightvapp
@@ -35,9 +61,6 @@ jobs:
           mkdir -p app/libs
           cp /tmp/lightvapp/lib/build/outputs/aar/*.aar app/libs/lightvapp.aar
           ls -lh app/libs/lightvapp.aar
-
-      - name: Grant execute on gradlew
-        run: chmod +x gradlew || true
 
       - name: Build Mist VM APK
         run: |
